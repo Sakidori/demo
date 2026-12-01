@@ -522,8 +522,12 @@
             pointer-events: none;
         }
 
-        body.presentation-active .host-top-controls,
-        body.presentation-active .host-player-controls {
+        body.presentation-active .host-top-controls {
+            display: none;
+        }
+
+        body.presentation-active .host-player-controls > button,
+        body.presentation-active .host-player-controls > a {
             display: none;
         }
 
@@ -1139,31 +1143,46 @@
         .team-chip { white-space: nowrap; }
 
         .host-dev-tools {
-            position: fixed;
-            top: 14px;
-            left: 16px;
-            z-index: 20;
+            position: relative;
             display: flex;
             align-items: center;
-            gap: 8px;
+            width: 42px;
+            height: 42px;
+            flex: 0 0 42px;
             max-width: calc(100vw - 24px);
-            padding: 5px;
+        }
+
+        .host-dev-tools::before {
+            position: absolute;
+            top: 0;
+            right: 0;
+            z-index: 0;
+            width: min(244px, calc(100vw - 24px));
+            height: 42px;
             border: 1px solid var(--line);
             border-radius: 8px;
             background: rgba(18,26,42,0.96);
+            content: "";
+            pointer-events: none;
+            transform: scaleX(0);
+            transform-origin: right center;
+            transition: transform 180ms ease;
         }
 
-        #host-dev-tools[open] {
-            display: grid;
-            grid-template-columns: auto minmax(100px, 190px) auto;
+        #host-dev-tools[open]::before {
+            transform: scaleX(1);
         }
 
         .host-dev-tools summary {
+            position: relative;
+            z-index: 1;
             display: grid;
             place-items: center;
-            width: 38px;
-            height: 38px;
-            border-radius: 6px;
+            flex: 0 0 42px;
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            background: rgba(18,26,42,0.96);
             list-style: none;
             cursor: pointer;
             font-size: 1.25rem;
@@ -1172,6 +1191,30 @@
         }
 
         .host-dev-tools summary::-webkit-details-marker { display: none; }
+
+        .host-dev-tools-menu {
+            position: absolute;
+            top: 0;
+            right: 42px;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 42px;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(8px);
+            transition: opacity 120ms ease, transform 180ms ease;
+            white-space: nowrap;
+        }
+
+        #host-dev-tools[open] .host-dev-tools-menu {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0);
+        }
 
         .host-dev-tools select,
         .host-dev-tools button {
@@ -2464,8 +2507,8 @@
             gap: 8px;
         }
 
-        .host-player-controls button,
-        .host-player-controls a {
+        .host-player-controls > button,
+        .host-player-controls > a {
             display: grid;
             place-items: center;
             width: 42px;
@@ -2721,6 +2764,20 @@
         <button id="pause-game-btn" type="button" onclick="togglePauseGame()" aria-label="Pause game" title="Pause game" aria-pressed="false" hidden>
             <span id="pause-game-icon" aria-hidden="true">&#9208;</span>
         </button>
+        <details id="host-dev-tools" class="host-dev-tools">
+            <summary aria-label="Development tools" title="Development tools"><span aria-label="Development tools" aria-hidden="true">&#9881;</span></summary>
+            <div class="host-dev-tools-menu">
+                <select id="dev-game-select" aria-label="Choose a game to launch">
+                    <option value="lobby">Lobby</option>
+                    <option value="bomb">Bomb Round</option>
+                    <option value="quiz-1">Pop Quiz 1</option>
+                    <option value="spyfall">Spyfall</option>
+                    <option value="quiz-2">Pop Quiz 2</option>
+                    <option value="bonus">Bonus Round</option>
+                </select>
+                <button type="button" onclick="devLaunchSelectedGame()">Launch</button>
+            </div>
+        </details>
     </div>
 
     <!-- LOBBY SCREEN -->
@@ -2778,19 +2835,6 @@
             <img id="game-instructions-art" class="game-instructions-art" src="bombexplain.gif" alt="Bomb game instructions animation" hidden>
         </section>
     </div>
-
-    <details id="host-dev-tools" class="host-dev-tools">
-        <summary aria-label="Development tools" title="Development tools"><span aria-label="Development tools" aria-hidden="true">&#9881;</span></summary>
-        <select id="dev-game-select" aria-label="Choose a game to launch">
-            <option value="lobby">Lobby</option>
-            <option value="bomb">Bomb Round</option>
-            <option value="quiz-1">Pop Quiz 1</option>
-            <option value="spyfall">Spyfall</option>
-            <option value="quiz-2">Pop Quiz 2</option>
-            <option value="bonus">Bonus Round</option>
-        </select>
-        <button type="button" onclick="devLaunchSelectedGame()">Launch</button>
-    </details>
 
     <div id="game-ready-screen" class="screen game-ready-screen" aria-labelledby="game-ready-title">
         <p id="game-ready-kicker" class="game-instructions-kicker">Round 1 · Pass the Bomb</p>
