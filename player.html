@@ -479,6 +479,42 @@
             padding: 18px 18px 20px;
         }
 
+        #join-disclaimer-screen {
+            width: min(520px, 100%);
+            padding: 28px 24px;
+        }
+
+        #join-disclaimer-screen h1 {
+            margin: 0 0 16px;
+            font-size: 1.8rem;
+        }
+
+        .join-disclaimer-copy {
+            margin: 0;
+            padding: clamp(8px, 1.2vh, 14px) clamp(10px, 1.5vw, 18px);
+            border: 2px solid #ff5c7a;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(255,92,122,0.2), rgba(255,92,122,0.08));
+            color: var(--text);
+            font-size: clamp(0.82rem, 1.5vw, 1.05rem);
+            line-height: 1.35;
+            box-shadow: 0 0 0 3px rgba(255,92,122,0.08), 0 12px 28px rgba(255,92,122,0.12);
+        }
+
+        .join-disclaimer-copy strong { color: #ff5c7a; font-weight: 800; }
+
+        .join-disclaimer-warning {
+            display: block;
+            margin-top: 4px;
+            color: #ffd166;
+            font-weight: 800;
+        }
+
+        #join-disclaimer-screen button {
+            width: min(100%, 360px);
+            margin-top: 20px;
+        }
+
         #join-screen h2 {
             margin: 0 0 8px;
             font-size: 1.2rem;
@@ -1859,6 +1895,8 @@
             }
             input, button { width: 100%; font-size: 16px; padding: 12px 14px; margin: 8px auto; }
             #join-screen { padding: 14px 10px 16px; }
+            #join-disclaimer-screen { padding: 22px 16px; }
+            #join-disclaimer-screen h1 { font-size: 1.55rem; }
             #join-screen h2 { margin-bottom: 5px; }
             .team-picker { margin: 6px auto; }
             .team-color-options { gap: 4px; }
@@ -1971,7 +2009,17 @@
     </div>
 
     <!-- JOIN SCREEN -->
-    <div id="join-screen" class="screen active">
+    <div id="join-disclaimer-screen" class="screen active" aria-labelledby="join-disclaimer-title">
+        <h1 id="join-disclaimer-title">Before you join</h1>
+        <p class="join-disclaimer-copy">
+            <strong>Only ONE PERSON from your BLOCK GROUP</strong> should scan the QR code.<br>
+            You will use their smartphone to play.<br>
+            Choose a team color and mascot, then come to the front to receive your team headbands.
+            <span class="join-disclaimer-warning">You can't change your selection after you get your headbands.</span>
+        </p>
+        <button type="button" onclick="showTeamPicker()">I understand — choose my team</button>
+    </div>
+    <div id="join-screen" class="screen">
         <fieldset class="team-picker">
             <legend>Choose a team color:</legend>
             <div id="team-color-options" class="team-color-options"></div>
@@ -2636,6 +2684,7 @@
             const team = getGameTeams(gameData)[playerTeamId];
             playerTeamName = player.teamName || team?.name || "Unknown team";
             renderPlayerTeamReminder(playerAvatar, playerTeamName, team?.colorHex || player.teamColor);
+            document.getElementById("join-disclaimer-screen").classList.remove("active");
             document.getElementById("join-screen").classList.remove("active");
             document.getElementById("waiting-screen").classList.add("active");
             document.body.classList.toggle("player-lobby", gameData.phase === "waiting");
@@ -2711,6 +2760,11 @@
             if (!animalInput) return alert("Could not select a random mascot. Please try again.");
             animalInput.checked = true;
             await joinGame();
+        };
+
+        window.showTeamPicker = function() {
+            document.getElementById("join-disclaimer-screen").classList.remove("active");
+            document.getElementById("join-screen").classList.add("active");
         };
 
         window.joinGame = async function() {
@@ -2805,6 +2859,7 @@
             playerTeamId = joinedTeam.id;
             playerTeamName = joinedTeam.name;
             savePlayerId(playerId);
+            document.getElementById("join-disclaimer-screen").classList.remove("active");
             document.getElementById("join-screen").classList.remove("active");
             document.getElementById("waiting-screen").classList.add("active");
             document.getElementById("waiting-avatar").innerText = playerAvatar;
@@ -3372,7 +3427,8 @@
                         document.body.style.removeProperty("--player-team-color");
                         document.getElementById("player-team-reminder").hidden = true;
                         document.getElementById("waiting-screen").classList.remove("active");
-                        document.getElementById("join-screen").classList.add("active");
+                        document.getElementById("join-screen").classList.remove("active");
+                        document.getElementById("join-disclaimer-screen").classList.add("active");
                         return;
                     }
                     document.getElementById("join-screen").classList.remove("active");
