@@ -220,6 +220,15 @@
             font-weight: 700;
         }
 
+        .game-ready-team {
+            display: inline-block;
+            margin-inline: 4px;
+            padding: 3px 10px;
+            border: 2px solid color-mix(in srgb, var(--team-color, #64748b) 72%, white 28%);
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--team-color, #64748b) 18%, transparent);
+        }
+
         #prepared-game-start-btn { width: min(320px, 100%); }
 
         .game-instructions-screen {
@@ -4221,13 +4230,24 @@
                 document.getElementById("game-ready-title").innerText = isSpyfallReady ? "Ready for Spyfall?" : "Ready to begin?";
                 const firstPlayer = gameData.players?.[gameData.activePlayerId];
                 const spyfallFirstPlayer = gameData.players?.[gameData.spyfallFirstPlayerId];
-                document.getElementById("game-ready-detail").innerText = isSpyfallReady
-                    ? spyfallFirstPlayer
-                        ? `${getPlayerAvatar(spyfallFirstPlayer)} ${spyfallFirstPlayer.name || "First player"} goes first`
-                        : "Choosing the first player..."
-                    : firstPlayer
-                        ? `${getPlayerAvatar(firstPlayer)} ${firstPlayer.name || "First player"} is up first`
-                        : "Choosing the first player...";
+                const readyPlayer = isSpyfallReady ? spyfallFirstPlayer : firstPlayer;
+                const readyTeam = getTeam(readyPlayer?.teamId);
+                const gameReadyDetail = document.getElementById("game-ready-detail");
+                if (readyPlayer) {
+                    const readyTeamName = readyTeam
+                        ? `${readyTeam.name} ${getPlayerAnimalPlural(readyPlayer)}`
+                        : readyPlayer.teamName || readyPlayer.name || "First player";
+                    const teamLabel = document.createElement("span");
+                    teamLabel.className = "game-ready-team";
+                    teamLabel.innerText = `${getPlayerAvatar(readyPlayer)} ${readyTeamName}`;
+                    teamLabel.style.setProperty("--team-color", readyTeam?.hex || readyPlayer.teamColor || "#64748b");
+                    gameReadyDetail.replaceChildren(
+                        teamLabel,
+                        document.createTextNode(isSpyfallReady ? " go first" : " are up first")
+                    );
+                } else {
+                    gameReadyDetail.innerText = "Choosing the first player...";
+                }
                 document.getElementById("game-ready-copy").innerText = isSpyfallReady
                     ? "Start when everyone is ready."
                     : "The first player is ready. Start the round when everyone is set.";
