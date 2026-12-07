@@ -1524,7 +1524,7 @@
         #round-two-placeholder-screen.spyfall-role-reveal {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
-            grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+            grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
             align-items: center;
             justify-items: center;
             gap: 10px;
@@ -1536,9 +1536,10 @@
         #round-two-placeholder-screen.spyfall-role-reveal h1 { grid-row: 2; }
         #round-two-placeholder-screen.spyfall-role-reveal #spyfall-host-status { grid-row: 3; }
         #round-two-placeholder-screen.spyfall-role-reveal #spyfall-host-turn { display: none; }
+        #round-two-placeholder-screen.spyfall-role-reveal .spyfall-first-team { grid-row: 4; margin: 0; }
 
         #round-two-placeholder-screen.spyfall-role-reveal #spyfall-host-timer {
-            grid-row: 4;
+            grid-row: 5;
             align-self: center;
             justify-self: center;
             margin: 0;
@@ -1546,7 +1547,7 @@
         }
 
         #round-two-placeholder-screen.spyfall-role-reveal .spyfall-host-actions {
-            grid-row: 5;
+            grid-row: 6;
             align-self: end;
             width: min(620px, 100%);
             flex-wrap: wrap;
@@ -1586,6 +1587,8 @@
             padding: 9px 18px;
             font-size: 1rem;
         }
+
+        #spyfall-start-discussion[hidden] { display: none !important; }
 
         .spyfall-host-team-card {
             display: flex;
@@ -1972,6 +1975,15 @@
             margin: 14px auto;
             text-shadow: 0 3px 16px rgba(0,0,0,0.42);
         }
+
+        .spyfall-timer[hidden] { display: none !important; }
+
+        .spyfall-first-team {
+            padding: 8px 14px;
+            font-size: 1.05rem;
+        }
+
+        .spyfall-first-team[hidden] { display: none !important; }
 
         #bonus-round-timer {
             margin: 12px auto;
@@ -2930,6 +2942,7 @@
                 <button id="spyfall-host-action" onclick="startSpyfall()">Assign Roles</button>
             </div>
         </div>
+        <p id="spyfall-first-team" class="game-ready-team spyfall-first-team" hidden></p>
         <p id="spyfall-host-turn"></p>
         <p id="spyfall-host-timer" class="spyfall-timer" hidden></p>
         <p id="spyfall-host-vote-count" hidden></p>
@@ -3215,7 +3228,6 @@
         let spyfallTurnIndex = -1;
         let spyfallTurnEndsAt = 0;
         let spyfallRevealEndsAt = 0;
-        let spyfallVoteOpensAt = 0;
         let spyfallVoteEndsAt = 0;
         let spyfallVotingStartedAt = 0;
         let spyfallDiscussionStarted = false;
@@ -4139,6 +4151,11 @@
         onValue(gameRef, (snapshot) => {
             const gameData = snapshot.val();
             if (!gameData) return;
+            const isWaitingToStartSpyfallDiscussion = gameData.phase === "spyfall-vote"
+                && !gameData.spyfallDiscussionStarted
+                && !gameData.spyfallVotingStarted
+                && !gameData.spyfallVotingEnded;
+            document.getElementById("spyfall-start-discussion").hidden = !isWaitingToStartSpyfallDiscussion;
             if (demoMode && gameData.bonusButtonStyle !== "image-sequence") {
                 gameData.bonusButtonStyle = "image-sequence";
                 update(gameRef, { bonusButtonStyle: "image-sequence" }).catch((error) => {
@@ -4389,10 +4406,9 @@
                 spyfallDiscussionStarted = Boolean(gameData.spyfallDiscussionStarted);
                 spyfallVotingStarted = Boolean(gameData.spyfallVotingStarted);
                 spyfallVotingEnded = Boolean(gameData.spyfallVotingEnded);
-                spyfallVoteOpensAt = Number(gameData.spyfallDiscussionEndsAt || 0);
                 spyfallVoteEndsAt = Number(gameData.spyfallVoteEndsAt || 0);
                 spyfallVotingStartedAt = Number(gameData.spyfallVotingStartedAt || 0);
-                document.getElementById("spyfall-start-discussion").hidden = spyfallDiscussionStarted || spyfallVotingStarted;
+                document.getElementById("spyfall-host-timer").hidden = !spyfallVotingStarted && !spyfallVotingEnded;
                 document.getElementById("spyfall-start-voting").hidden = !spyfallDiscussionStarted || spyfallVotingStarted;
                 renderSpyfallVotes(gameData);
                 const teamCount = Object.values(gameData.players || {}).filter((player) => player?.teamId).length;
@@ -4449,7 +4465,7 @@
                     resumeUpdates[`spyfallVotes/${voteKey}/${id}/paused`] = false;
                 });
             }
-            ["quizEndsAt", "spyfallRevealEndsAt", "spyfallTurnEndsAt", "spyfallVoteEndsAt", "spyfallDiscussionEndsAt", "bonusRoundIntroStartedAt", "bonusRoundIntroEndsAt", "bonusRoundStartedAt", "bonusRoundEndsAt"]
+            ["quizEndsAt", "spyfallRevealEndsAt", "spyfallTurnEndsAt", "spyfallVoteEndsAt", "bonusRoundIntroStartedAt", "bonusRoundIntroEndsAt", "bonusRoundStartedAt", "bonusRoundEndsAt"]
                 .forEach((key) => {
                     const deadline = Number(currentGameData[key] || 0);
                     if (deadline) resumeUpdates[key] = deadline + pauseDuration;
@@ -4466,7 +4482,6 @@
             if (currentPhase === "spyfall-reveal") spyfallRevealEndsAt = Number(resumeUpdates.spyfallRevealEndsAt || spyfallRevealEndsAt);
             if (currentPhase === "spyfall-active") spyfallTurnEndsAt = Number(resumeUpdates.spyfallTurnEndsAt || spyfallTurnEndsAt);
             if (currentPhase === "spyfall-vote") {
-                spyfallVoteOpensAt = Number(resumeUpdates.spyfallDiscussionEndsAt || spyfallVoteOpensAt);
                 spyfallVoteEndsAt = Number(resumeUpdates.spyfallVoteEndsAt || spyfallVoteEndsAt);
                 spyfallDiscussionStarted = Boolean(currentGameData.spyfallDiscussionStarted);
                 spyfallVotingStarted = Boolean(currentGameData.spyfallVotingStarted);
@@ -5728,6 +5743,7 @@
             document.getElementById("spyfall-host-title").innerText = "Spyfall";
             document.getElementById("spyfall-host-status").innerText = "Catch the spy!";
             document.getElementById("spyfall-host-turn").innerText = "";
+            document.getElementById("spyfall-first-team").hidden = true;
             document.getElementById("spyfall-host-timer").hidden = true;
             document.getElementById("spyfall-host-vote-count").hidden = true;
             document.getElementById("spyfall-host-votes").hidden = true;
@@ -5795,6 +5811,7 @@
             document.body.classList.add("spyfall-host-active");
             document.getElementById("spyfall-intro-icon").hidden = true;
             document.getElementById("spyfall-host-title").innerText = "Spyfall";
+            document.getElementById("spyfall-first-team").hidden = true;
             document.getElementById("spyfall-host-timer").hidden = true;
             document.getElementById("spyfall-host-vote-count").hidden = true;
             document.getElementById("spyfall-host-votes").hidden = true;
@@ -5898,6 +5915,17 @@
             }
 
             document.getElementById("spyfall-host-status").innerText = "Roles are visible for 15 seconds. Start Spyfall now or reveal them again.";
+            const firstPlayer = hostPlayers[spyfallPlayerOrder[0]];
+            const firstTeam = getTeam(firstPlayer?.teamId);
+            if (firstPlayer) {
+                const firstTeamName = firstTeam
+                    ? `${firstTeam.name} ${getPlayerAnimalPlural(firstPlayer)}`
+                    : firstPlayer.teamName || "First team";
+                const firstTeamIndicator = document.getElementById("spyfall-first-team");
+                firstTeamIndicator.innerText = `First up: ${getPlayerAvatar(firstPlayer)} ${firstTeamName}`;
+                firstTeamIndicator.style.setProperty("--team-color", firstTeam?.hex || firstPlayer.teamColor || "#64748b");
+                firstTeamIndicator.hidden = false;
+            }
             document.getElementById("spyfall-host-timer").hidden = false;
             action.innerText = "Start Spyfall";
             action.disabled = false;
@@ -5935,6 +5963,7 @@
             document.getElementById("spyfall-intro-icon").hidden = true;
             document.getElementById("spyfall-host-reveal-again").hidden = true;
             document.getElementById("spyfall-start-voting").hidden = true;
+            document.getElementById("spyfall-first-team").hidden = true;
             currentPhase = "spyfall-active";
             spyfallTurnIndex = 0;
             spyfallTurnEndsAt = Date.now() + 20000;
@@ -6019,7 +6048,6 @@
             spyfallDiscussionStarted = false;
             spyfallVotingStarted = false;
             spyfallVotingEnded = false;
-            spyfallVoteOpensAt = 0;
             spyfallVoteEndsAt = 0;
             spyfallVotingStartedAt = 0;
             await update(gameRef, {
@@ -6031,11 +6059,11 @@
                 spyfallVotingEnded: false,
                 spyfallVotingStartedAt: 0,
                 spyfallVoteEndsAt: 0,
-                spyfallDiscussionEndsAt: 0,
                 paused: false
             });
             if (currentPhase !== "spyfall-vote") return;
-            document.getElementById("spyfall-host-timer").hidden = false;
+            document.getElementById("spyfall-host-timer").hidden = true;
+            document.getElementById("spyfall-host-timer").innerText = "";
             document.getElementById("spyfall-host-title").innerText = "Prepare to Vote";
             document.getElementById("spyfall-host-turn").innerText = "";
             document.getElementById("spyfall-host-current-team").hidden = true;
@@ -6050,27 +6078,22 @@
         window.beginSpyfallDiscussion = async function() {
             if (currentPhase !== "spyfall-vote" || spyfallDiscussionStarted || isGamePaused) return;
             spyfallDiscussionStarted = true;
-            spyfallVoteOpensAt = Date.now() + 30000;
             await update(gameRef, {
                 spyfallDiscussionStarted: true,
-                spyfallDiscussionEndsAt: spyfallVoteOpensAt,
                 paused: false
             });
             if (currentPhase !== "spyfall-vote") return;
             document.getElementById("spyfall-host-status").innerText = "Discuss the hints. Start voting whenever the teams are ready.";
             document.getElementById("spyfall-start-discussion").hidden = true;
             document.getElementById("spyfall-start-voting").hidden = false;
-            document.getElementById("spyfall-host-timer").hidden = false;
-            updateSpyfallVoteTimer();
-            clearInterval(spyfallTimerInterval);
-            spyfallTimerInterval = window.setInterval(updateSpyfallVoteTimer, 200);
+            document.getElementById("spyfall-host-timer").hidden = true;
+            document.getElementById("spyfall-host-timer").innerText = "";
         };
 
         window.beginSpyfallVoting = async function(skipDiscussion = false) {
             if (currentPhase !== "spyfall-vote" || (!spyfallDiscussionStarted && !skipDiscussion) || spyfallVotingStarted || isGamePaused) return;
             if (skipDiscussion && !spyfallDiscussionStarted) {
                 spyfallDiscussionStarted = true;
-                spyfallVoteOpensAt = Date.now();
             }
             spyfallVotingStarted = true;
             spyfallVotingEnded = false;
@@ -6084,7 +6107,6 @@
             );
             await update(gameRef, {
                 spyfallDiscussionStarted: true,
-                spyfallDiscussionEndsAt: spyfallVoteOpensAt,
                 spyfallVotingStarted: true,
                 spyfallVotingEnded: false,
                 spyfallVotingStartedAt,
@@ -6094,6 +6116,7 @@
             });
             if (currentPhase !== "spyfall-vote") return;
             document.getElementById("spyfall-host-title").innerText = "Choose the spies";
+            document.getElementById("spyfall-host-timer").hidden = false;
             document.getElementById("spyfall-host-status").innerText = demoMode
                 ? "Demo teams will vote automatically. End voting whenever you are ready."
                 : "Teams have 30 seconds to vote.";
@@ -6111,36 +6134,21 @@
 
         function updateSpyfallVoteTimer() {
             if (currentPhase !== "spyfall-vote" || isGamePaused) return;
+            if (!spyfallVotingStarted && !spyfallVotingEnded) return;
             if (demoMode) {
                 const timer = document.getElementById("spyfall-host-timer");
                 if (spyfallVotingEnded) {
                     timer.innerText = "Voting ended";
-                } else if (!spyfallDiscussionStarted) {
-                    timer.innerText = "Discussion not started";
                 } else {
-                    const deadline = spyfallVotingStarted ? spyfallVoteEndsAt : spyfallVoteOpensAt;
-                    const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-                    const phaseLabel = spyfallVotingStarted ? "Voting" : "Discussion";
+                    const secondsLeft = Math.max(0, Math.ceil((spyfallVoteEndsAt - Date.now()) / 1000));
                     timer.innerText = secondsLeft
-                        ? `${phaseLabel} · 0:${String(secondsLeft).padStart(2, "0")}`
-                        : `${phaseLabel} ended`;
+                        ? `Voting · 0:${String(secondsLeft).padStart(2, "0")}`
+                        : "Voting ended";
                 }
                 return;
             }
             if (spyfallVotingEnded) {
                 document.getElementById("spyfall-host-timer").innerText = "Voting ended";
-                return;
-            }
-            if (!spyfallDiscussionStarted) {
-                document.getElementById("spyfall-host-timer").innerText = "Discussion not started";
-                return;
-            }
-            if (!spyfallVotingStarted) {
-                const secondsLeft = Math.max(0, Math.ceil((spyfallVoteOpensAt - Date.now()) / 1000));
-                document.getElementById("spyfall-host-timer").innerText = secondsLeft
-                    ? `Discussion · 0:${String(secondsLeft).padStart(2, "0")}`
-                    : "Discussion ended";
-                if (!secondsLeft) document.getElementById("spyfall-host-status").innerText = "Discussion ended. Start voting whenever the teams are ready.";
                 return;
             }
             const secondsLeft = Math.max(0, Math.ceil((spyfallVoteEndsAt - Date.now()) / 1000));

@@ -3232,10 +3232,13 @@
                     document.getElementById("spyfall-role-image").removeAttribute("src");
                     document.getElementById("spyfall-screen").classList.remove("my-team-turn");
                     document.getElementById("spyfall-player-turn").innerText = "";
-                    document.getElementById("spyfall-player-timer").hidden = false;
+                    const showVoteTimer = Boolean(gameData.spyfallVotingStarted || gameData.spyfallVotingEnded);
+                    document.getElementById("spyfall-player-timer").hidden = !showVoteTimer;
                     renderSpyfallVote(gameData);
                     renderSpyfallVoteTimer(gameData);
-                    playerSpyfallTimerInterval = window.setInterval(() => renderSpyfallVoteTimer(currentGameData), 200);
+                    if (showVoteTimer) {
+                        playerSpyfallTimerInterval = window.setInterval(() => renderSpyfallVoteTimer(currentGameData), 200);
+                    }
                     return;
                 }
 
@@ -3639,20 +3642,16 @@
 
         function renderSpyfallVoteTimer(gameData) {
             const timer = document.getElementById("spyfall-player-timer");
+            if (!gameData.spyfallVotingStarted && !gameData.spyfallVotingEnded) return;
             if (demoPreview) {
                 if (gameData.spyfallVotingEnded) {
                     timer.innerText = "Voting ended";
-                } else if (!gameData.spyfallDiscussionStarted) {
-                    timer.innerText = "Discussion";
                 } else {
-                    const deadline = gameData.spyfallVotingStarted
-                        ? Number(gameData.spyfallVoteEndsAt || 0)
-                        : Number(gameData.spyfallDiscussionEndsAt || 0);
+                    const deadline = Number(gameData.spyfallVoteEndsAt || 0);
                     const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-                    const phaseLabel = gameData.spyfallVotingStarted ? "Voting" : "Discussion";
                     timer.innerText = secondsLeft
-                        ? `${phaseLabel} · 0:${String(secondsLeft).padStart(2, "0")}`
-                        : `${phaseLabel} ended`;
+                        ? `Voting · 0:${String(secondsLeft).padStart(2, "0")}`
+                        : "Voting ended";
                 }
                 return;
             }
@@ -3663,16 +3662,6 @@
                 return;
             }
             if (!gameData.spyfallVotingStarted) {
-                if (!gameData.spyfallDiscussionStarted) {
-                    timer.innerText = "Discussion";
-                    document.getElementById("spyfall-player-status").innerText = "Waiting for the host to start discussion.";
-                    return;
-                }
-                const secondsLeft = Math.max(0, Math.ceil((Number(gameData.spyfallDiscussionEndsAt) - Date.now()) / 1000));
-                timer.innerText = secondsLeft ? `Discussion · 0:${String(secondsLeft).padStart(2, "0")}` : "Discussion ended";
-                document.getElementById("spyfall-player-status").innerText = secondsLeft
-                    ? "Discuss with your team. Waiting for voting to start."
-                    : "Discussion ended. Waiting for the host to start voting.";
                 return;
             }
             const secondsLeft = Math.max(0, Math.ceil((Number(gameData.spyfallVoteEndsAt) - Date.now()) / 1000));
