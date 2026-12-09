@@ -2779,6 +2779,7 @@
     </div>
     <div class="host-player-controls" role="group" aria-label="Game controls">
         <button id="host-attention-btn" type="button" title="Play alert sound and toggle pause" aria-label="Play alert sound and toggle pause">📣</button>
+        <button id="join-group-term-toggle" type="button" aria-label="Change join instructions to GROUP" title="Change join instructions to GROUP" aria-pressed="false"><span aria-hidden="true">👥</span></button>
         <button id="bonus-button-style-toggle" type="button" aria-label="Use classic Bonus button" title="Use classic Bonus button" aria-pressed="false">🔘</button>
         <a id="offline-demo-toggle" href="?demo=1" title="Start offline demo mode" aria-label="Start offline demo mode">🎭</a>
         <button id="presentation-toggle-btn" type="button" title="Open presentation" aria-label="Open presentation" aria-pressed="false">🖥️</button>
@@ -2803,7 +2804,7 @@
 
     <!-- LOBBY SCREEN -->
     <div id="lobby-screen" class="screen active">
-        <p class="host-lobby-instructions"><strong>Only ONE PERSON from your BLOCK GROUP</strong> should scan the QR code. <br> You will use their smartphone to play. <br> Choose a team color and mascot, then come to the front to receive your team headbands.<span class="host-lobby-final-warning">[You can't change your selection after you get your headbands.]</span></p>
+        <p class="host-lobby-instructions"><strong>Only ONE PERSON from your <span id="host-join-group-term">BLOCK GROUP</span></strong> should scan the QR code. <br> You will use their smartphone to play. <br> Choose a team color and mascot, then come to the front to receive your team headbands.<span class="host-lobby-final-warning">[You can't change your selection after you get your headbands.]</span></p>
         <div class="lobby-layout">
             <section class="lobby-join" aria-label="Join the game">
                 <h1 id="lobby-join-title">Scan to Join Game</h1>
@@ -3180,7 +3181,6 @@
         const playerUrl = new URL("player.html", window.location.href).href;
         if (!demoMode && window.QRCode) new window.QRCode(document.getElementById("qrcode"), playerUrl);
         if (demoMode) {
-            document.querySelector(".host-lobby-instructions").innerText = "Offline demo mode is active. Fake players participate in each round; use the host controls to move the game along.";
             document.getElementById("lobby-join-title").innerText = "Scan to Join Game";
             document.getElementById("qrcode").hidden = true;
             document.getElementById("demo-mode-notice").hidden = false;
@@ -3316,6 +3316,33 @@
         // Global game database reference
         const gameRef = ref(db, `game`);
         const presentationRef = ref(db, "game/presentation");
+        let joinGroupTerm = "BLOCK GROUP";
+        const syncJoinGroupTerm = (gameData) => {
+            joinGroupTerm = gameData?.joinGroupTerm === "GROUP" ? "GROUP" : "BLOCK GROUP";
+            const term = document.getElementById("host-join-group-term");
+            if (term) term.innerText = joinGroupTerm;
+            const toggle = document.getElementById("join-group-term-toggle");
+            const nextTerm = joinGroupTerm === "GROUP" ? "BLOCK GROUP" : "GROUP";
+            toggle.setAttribute("aria-label", `Change join instructions to ${nextTerm}`);
+            toggle.title = `Change join instructions to ${nextTerm}`;
+            toggle.setAttribute("aria-pressed", String(joinGroupTerm === "GROUP"));
+        };
+        document.getElementById("join-group-term-toggle").addEventListener("click", async (event) => {
+            const toggle = event.currentTarget;
+            toggle.disabled = true;
+            try {
+                const nextTerm = joinGroupTerm === "GROUP" ? "BLOCK GROUP" : "GROUP";
+                await update(gameRef, { joinGroupTerm: nextTerm });
+                const snapshot = await get(gameRef);
+                const gameData = snapshot.val() || {};
+                syncJoinGroupTerm(gameData);
+                syncDemoPlayerView(gameData);
+            } catch (error) {
+                console.error("Could not change the join group wording.", error);
+            } finally {
+                toggle.disabled = false;
+            }
+        });
         const presentationScreen = document.getElementById("presentation-screen");
         const hostPresentationFrame = document.getElementById("host-presentation-frame");
         const presentationToggleButton = document.getElementById("presentation-toggle-btn");
@@ -3451,6 +3478,7 @@
                 round: 1,
                 players,
                 teams: {},
+                joinGroupTerm,
                 bonusButtonStyle: "image-sequence"
             });
         }
@@ -3520,6 +3548,7 @@
                     round: 1,
                     players: {},
                     teams: {},
+                    joinGroupTerm,
                     bonusButtonStyle: "image-sequence"
                 });
             } else if (!resumableGamePhases.has(snapshot.val()?.phase)) {
@@ -4151,6 +4180,7 @@
         onValue(gameRef, (snapshot) => {
             const gameData = snapshot.val();
             if (!gameData) return;
+            syncJoinGroupTerm(gameData);
             const isWaitingToStartSpyfallDiscussion = gameData.phase === "spyfall-vote"
                 && !gameData.spyfallDiscussionStarted
                 && !gameData.spyfallVotingStarted
@@ -6416,7 +6446,7 @@
             currentTask = "";
             currentPhase = "waiting";
             bombLocked = true;
-            await set(gameRef, { status: "waiting", phase: "waiting", round: 0, players: {}, teams: {}, resetAt: Date.now() });
+            await set(gameRef, { status: "waiting", phase: "waiting", round: 0, players: {}, teams: {}, joinGroupTerm, resetAt: Date.now() });
             await set(ref(db, "spyfallRoles"), {});
             document.getElementById("task-screen").classList.remove("active");
             document.getElementById("quiz-screen").classList.remove("active");

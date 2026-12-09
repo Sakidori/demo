@@ -2012,7 +2012,7 @@
     <div id="join-disclaimer-screen" class="screen active" aria-labelledby="join-disclaimer-title">
         <h1 id="join-disclaimer-title">Before you join</h1>
         <p class="join-disclaimer-copy">
-            <strong>Only ONE PERSON from your BLOCK GROUP</strong> should scan the QR code.<br>
+            <strong>Only ONE PERSON from your <span id="player-join-group-term">BLOCK GROUP</span></strong> should scan the QR code.<br>
             You will use their smartphone to play.<br>
             Choose a team color and mascot, then come to the front to receive your team headbands.
             <span class="join-disclaimer-warning">You can't change your selection after you get your headbands.</span>
@@ -2230,6 +2230,11 @@
         const app = demoPreview ? null : initializeApp(firebaseConfig);
         const db = demoPreview ? getDatabase() : getDatabase(app);
         const gameRef = ref(db, "game");
+        const syncJoinGroupTerm = (gameData) => {
+            document.getElementById("player-join-group-term").innerText = gameData?.joinGroupTerm === "GROUP"
+                ? "GROUP"
+                : "BLOCK GROUP";
+        };
         const playerPresentationScreen = document.getElementById("player-presentation-screen");
         const playerPresentationFrame = document.getElementById("player-presentation-frame");
         const presentationSlideThreePosition = 2;
@@ -2695,6 +2700,7 @@
 
         stopLobbyGameListener = onValue(gameRef, (snapshot) => {
             currentGameData = snapshot.val() || {};
+            syncJoinGroupTerm(currentGameData);
             const resetAt = Number(currentGameData.resetAt || 0);
             if (observedResetAt === undefined) {
                 observedResetAt = resetAt;
@@ -2879,6 +2885,7 @@
                 const gameData = snapshot.val();
                 if (!gameData) return;
                 currentGameData = gameData;
+                syncJoinGroupTerm(gameData);
                 const resetAt = Number(gameData.resetAt || 0);
                 if (observedResetAt === undefined) {
                     observedResetAt = resetAt;
