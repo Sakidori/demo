@@ -3799,7 +3799,9 @@
             document.getElementById("spyfall-player-results-scores").hidden = stage !== "scores";
             document.getElementById("spyfall-player-results-standings").hidden = stage !== "standings";
             const spyNames = (gameData.spyfallSpyIds || [])
-                .map((id) => gameData.players?.[id]?.name)
+                .map((id) => gameData.players?.[id])
+                .filter((player) => player?.teamId)
+                .map((player) => getPlayerTeamDisplayName(player, gameData))
                 .filter(Boolean);
             document.getElementById("spyfall-results-title").innerText = `The spies were ${spyNames.join(", ") || "unknown"}`;
             const locationImage = document.getElementById("spyfall-results-location");

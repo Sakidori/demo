@@ -3399,7 +3399,7 @@
                 }
             }
             presentationState = nextState;
-            const isActive = presentationState.active === true && hostWindowActive;
+            const isActive = presentationState.active === true;
             presentationScreen.hidden = !isActive;
             document.body.classList.toggle("presentation-active", isActive);
             presentationToggleButton.setAttribute("aria-pressed", String(isActive));
@@ -3665,14 +3665,6 @@
                 funkyMusic.stopImmediately();
                 backgroundMusicDesired = false;
                 updateMusicControl();
-                if (presentationState.active) {
-                    presentationState = { ...presentationState, active: false };
-                    pendingHostPresentationPosition = null;
-                    syncPresentationView(presentationState);
-                    update(presentationRef, { active: false }).catch((error) => {
-                        console.error("Could not close the presentation after host deactivation.", error);
-                    });
-                }
                 syncBackgroundMusic(currentMusicPhase);
                 return;
             }
