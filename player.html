@@ -2113,7 +2113,7 @@
 
     <div id="quiz-results-screen" class="screen">
         <div class="status-chip">Pop Quiz Complete</div>
-        <h1>Updated Standings</h1>
+        <h1>Points Earned</h1>
         <p id="player-quiz-answer-reveal"></p>
         <p id="quiz-results-waiting">Waiting for the host to start Spyfall.</p>
         <ul id="quiz-score-list"></ul>
@@ -2170,9 +2170,9 @@
     </div>
 
     <div id="bonus-standings-screen" class="screen">
-        <div class="status-chip">Final Standings</div>
-        <h1>Final Results</h1>
-        <p>The host is calculating the final standings.</p>
+        <div class="status-chip">Bonus Round Complete</div>
+        <h1>Bonus Points Earned</h1>
+        <p>Your team's extra points are shown below.</p>
         <ul id="bonus-final-standings"></ul>
     </div>
 
@@ -2516,25 +2516,47 @@
                 Object.entries(gameData.teams || {}).filter(([teamId]) => activeTeamIds.has(teamId))
             );
             players.forEach((player) => {
-                if (player?.teamId && !teams[player.teamId]) {
+                if (player?.teamId) {
                     const color = TEAM_COLORS.find((item) => item.id === player.teamId);
-                    const animal = TEAM_ANIMALS.find((item) => item.id === player.teamAnimalId);
+                    const existingTeam = teams[player.teamId] || {};
+                    const animal = TEAM_ANIMALS.find((item) =>
+                        item.id === player.teamAnimalId
+                        || item.id === existingTeam.animalId
+                        || item.avatar === player.avatar
+                        || item.name.toLowerCase() === String(existingTeam.animalName || "").toLowerCase()
+                        || item.name.toLowerCase() === String(player.name || "").toLowerCase()
+                    );
                     if (color && animal) {
                         teams[player.teamId] = {
-                            id: player.teamId,
-                            name: player.teamName || `${color.name} ${animal.plural}`,
+                            ...existingTeam,
+                            id: existingTeam.id || player.teamId,
+                            name: `${color.name} ${animal.plural.toLowerCase()}`,
                             colorId: color.id,
                             colorName: color.name,
-                            colorHex: color.hex,
+                            colorHex: existingTeam.colorHex || color.hex,
                             animalId: animal.id,
                             animalName: animal.name,
                             animalPlural: animal.plural,
-                            avatar: animal.avatar
+                            avatar: existingTeam.avatar || animal.avatar
                         };
                     }
                 }
             });
             return teams;
+        }
+
+        function getPlayerTeamDisplayName(player, gameData = currentGameData) {
+            const team = getGameTeams(gameData)[player?.teamId];
+            const color = TEAM_COLORS.find((item) => item.id === player?.teamId);
+            const animal = TEAM_ANIMALS.find((item) =>
+                item.id === player?.teamAnimalId
+                || item.id === team?.animalId
+                || item.avatar === player?.avatar
+                || item.name.toLowerCase() === String(team?.animalName || "").toLowerCase()
+                || item.name.toLowerCase() === String(player?.name || "").toLowerCase()
+            );
+            if (color && animal) return `${color.name} ${animal.plural.toLowerCase()}`;
+            return team?.name || player?.teamName || player?.name || "Player";
         }
 
         function renderPlayerTeamReminder(avatar, teamName, teamColor) {
@@ -2687,7 +2709,7 @@
             playerAvatar = player.avatar || "🎮";
             playerTeamId = player.teamId || "";
             const team = getGameTeams(gameData)[playerTeamId];
-            playerTeamName = player.teamName || team?.name || "Unknown team";
+            playerTeamName = getPlayerTeamDisplayName(player, gameData);
             renderPlayerTeamReminder(playerAvatar, playerTeamName, team?.colorHex || player.teamColor);
             document.getElementById("join-disclaimer-screen").classList.remove("active");
             document.getElementById("join-screen").classList.remove("active");
@@ -2807,7 +2829,7 @@
                 joinedTeam = {
                     ...existingTeam,
                     id: color.id,
-                    name: existingPlayer.teamName || existingTeam?.name || `${color.name} ${animal.plural}`,
+                    name: `${color.name} ${animal.plural.toLowerCase()}`,
                     colorHex: existingTeam?.colorHex || existingPlayer.teamColor || color.hex,
                     avatar: existingPlayer.avatar || existingTeam?.avatar || animal.avatar
                 };
@@ -2835,7 +2857,7 @@
                             animalName: animal.name,
                             animalPlural: animal.plural,
                             avatar: animal.avatar,
-                            name: `${color.name} ${animal.plural}`
+                            name: `${color.name} ${animal.plural.toLowerCase()}`
                         };
                         teams[color.id] = team;
                         players[playerId] = {
@@ -3035,7 +3057,7 @@
                     document.getElementById("get-ready-player").hidden = false;
                     const activePlayer = gameData.players?.[gameData.activePlayerId];
                     const activeTeam = getGameTeams(gameData)[activePlayer?.teamId];
-                    const activeTeamName = activePlayer?.teamName || activeTeam?.name;
+                    const activeTeamName = getPlayerTeamDisplayName(activePlayer, gameData);
                     const activeTeamLabel = activeTeamName || activePlayer?.name || "A player";
                     const activeTeamColor = activePlayer?.teamColor
                         || activeTeam?.colorHex
@@ -3127,7 +3149,7 @@
                     document.getElementById("player-quiz-answer-reveal").innerText = gameData.quizCorrectAnswer
                         ? `Correct answer: ${gameData.quizCorrectAnswer}\nYou answered: ${playerAnswer}`
                         : `You answered: ${playerAnswer}`;
-                    renderScoreList("quiz-score-list", gameData.players);
+                    renderScoreList("quiz-score-list", gameData.players, "quizPoints", false, false, "extra");
                     document.getElementById("quiz-results-screen").classList.add("active");
                     return;
                 }
@@ -3184,7 +3206,7 @@
                     document.getElementById("spyfall-role-image").removeAttribute("src");
                     const turnIndex = Number(gameData.spyfallTurnIndex) || 0;
                     const activePlayer = Object.values(gameData.players || {}).find((player) => player?.teamId === gameData.spyfallActiveTeamId);
-                    const activeTeamName = activePlayer?.teamName || activePlayer?.name || "Next team";
+                    const activeTeamName = getPlayerTeamDisplayName(activePlayer, gameData);
                     document.getElementById("spyfall-player-turn").innerText = `Team ${turnIndex + 1} of ${gameData.spyfallTeamOrder?.length || 0}: ${activeTeamName}`;
                     document.getElementById("spyfall-player-choices").innerHTML = "";
                     const ownTeamTurn = gameData.spyfallActiveTeamId === playerTeamId;
@@ -3239,7 +3261,7 @@
                     document.getElementById("spyfall-role-image").removeAttribute("src");
                     document.getElementById("spyfall-screen").classList.remove("my-team-turn");
                     document.getElementById("spyfall-player-turn").innerText = "";
-                    const showVoteTimer = Boolean(gameData.spyfallVotingStarted || gameData.spyfallVotingEnded);
+                    const showVoteTimer = Boolean(gameData.spyfallDiscussionStarted || gameData.spyfallVotingStarted || gameData.spyfallVotingEnded);
                     document.getElementById("spyfall-player-timer").hidden = !showVoteTimer;
                     renderSpyfallVote(gameData);
                     renderSpyfallVoteTimer(gameData);
@@ -3394,6 +3416,10 @@
                     renderScoreList("bomb-loss-scores", gameData.players, "bombRoundPoints", true, true);
                     renderScoreList("bomb-win-scores", gameData.players, "bombRoundPoints", true, true);
                     const lostTeam = TEAM_COLORS.find((teamColor) => teamColor.id === gameData.losingTeamId);
+                    const losingPlayer = Object.values(gameData.players || {}).find((player) => player?.teamId === gameData.losingTeamId);
+                    const losingTeamName = losingPlayer
+                        ? getPlayerTeamDisplayName(losingPlayer, gameData)
+                        : gameData.losingTeamName || playerTeamName || lostTeam?.name || "Unknown team";
                     const lost = playerTeamId === gameData.losingTeamId;
                     document.body.classList.toggle("has-bomb", lost);
                     document.body.classList.toggle("safe", !lost);
@@ -3404,7 +3430,7 @@
                         document.getElementById("bomb-loss-screen").classList.add("active");
                         document.getElementById("bomb-win-screen").classList.remove("active");
                     } else {
-                        document.getElementById("bomb-win-copy").innerText = `${gameData.losingTeamName || playerTeamName || lostTeam?.name || "Unknown team"} had the bomb when it exploded.`;
+                        document.getElementById("bomb-win-copy").innerText = `${losingTeamName} had the bomb when it exploded.`;
                         document.getElementById("bomb-win-screen").classList.add("active");
                         document.getElementById("bomb-loss-screen").classList.remove("active");
                     }
@@ -3637,7 +3663,7 @@
                     avatar.innerText = teams[player.teamId]?.avatar || player.avatar || "🎮";
                     const name = document.createElement("span");
                     name.className = "spyfall-vote-name";
-                    name.innerText = player.teamName || player.name || "Player";
+                    name.innerText = getPlayerTeamDisplayName(player, gameData);
                     button.append(avatar, name);
                     button.style.setProperty("--team-color", player.teamColor || teams[player.teamId]?.colorHex || "#64748b");
                     button.setAttribute("aria-pressed", String(spyfallSelectedVotes.has(id)));
@@ -3649,7 +3675,14 @@
 
         function renderSpyfallVoteTimer(gameData) {
             const timer = document.getElementById("spyfall-player-timer");
-            if (!gameData.spyfallVotingStarted && !gameData.spyfallVotingEnded) return;
+            if (!gameData.spyfallVotingStarted && !gameData.spyfallVotingEnded) {
+                if (!gameData.spyfallDiscussionStarted) return;
+                const secondsLeft = Math.max(0, Math.ceil((Number(gameData.spyfallDiscussionEndsAt || 0) - Date.now()) / 1000));
+                timer.innerText = secondsLeft
+                    ? `Discussion · 0:${String(secondsLeft).padStart(2, "0")}`
+                    : "Discussion ended";
+                return;
+            }
             if (demoPreview) {
                 if (gameData.spyfallVotingEnded) {
                     timer.innerText = "Voting ended";
@@ -3789,7 +3822,7 @@
                     avatar.innerText = teams[player.teamId]?.avatar || player.avatar || "🎮";
                     const name = document.createElement("span");
                     name.className = "player-name";
-                    name.innerText = player.teamName || player.name || "Player";
+                    name.innerText = getPlayerTeamDisplayName(player, gameData);
                     const votes = document.createElement("strong");
                     votes.innerText = `${gameData.spyfallVoteCounts?.[id] || 0} votes`;
                     row.append(avatar, name, votes);
@@ -3945,7 +3978,7 @@
             }
         };
 
-        function renderScoreList(listId, playersData, scoreField = "score", showRank = false, limitToTopFiveAndCurrentTeam = false) {
+        function renderScoreList(listId, playersData, scoreField = "score", showRank = false, limitToTopFiveAndCurrentTeam = false, scoreFormat = "points") {
             const list = document.getElementById(listId);
             list.innerHTML = "";
             const rankedPlayers = Object.entries(playersData || {})
@@ -4001,9 +4034,10 @@
                 avatar.innerText = player.avatar || "🎮";
                 const name = document.createElement("span");
                 name.className = "player-name";
-                name.innerText = player.teamName || player.name || "Player";
+                name.innerText = getPlayerTeamDisplayName(player);
                 const score = document.createElement("strong");
-                score.innerText = `${Number(player[scoreField]) || 0} pts`;
+                const points = Number(player[scoreField]) || 0;
+                score.innerText = scoreFormat === "extra" ? `(+${points})` : `${points} pts`;
                 row.append(avatar, name, score);
                 list.appendChild(row);
             });
@@ -4096,7 +4130,7 @@
             const revealed = Boolean(gameData.bonusRoundRevealed);
             score.hidden = !revealed;
             score.setAttribute("aria-hidden", String(!revealed));
-            if (revealed) score.innerText = `${bonusPoints} team points`;
+            if (revealed) score.innerText = `(+${bonusPoints})`;
             button.disabled = secondsLeft === 0;
             button.classList.toggle("is-expired", secondsLeft === 0);
         }
@@ -4139,41 +4173,43 @@
             const standings = Object.entries(gameData.teams || {})
                 .map(([teamId, team]) => {
                     const teamPlayers = Object.values(gameData.players || {}).filter((player) => player?.teamId === teamId);
-                    const playerScore = teamPlayers.reduce((total, player) => total + (Number(player.score) || 0), 0);
                     const tapCount = Number(gameData.bonusTapCounts?.[teamId]) || 0;
                     const bonusScore = Math.floor(tapCount / BONUS_TAPS_PER_POINT);
                     return {
                         teamId,
-                        name: team.name || `${team.colorName || "Team"} ${team.animalName || "Team"}`,
+                        name: getPlayerTeamDisplayName(
+                            teamPlayers[0] || { teamId, teamAnimalId: team.animalId, avatar: team.avatar, teamName: team.name },
+                            gameData
+                        ),
                         avatar: team.avatar || teamPlayers[0]?.avatar || "🎮",
                         colorHex: team.colorHex || "#64748b",
-                        score: playerScore,
                         bonusScore
                     };
                 })
-                .sort((first, second) => second.score - first.score || first.name.localeCompare(second.name));
+                .sort((first, second) => second.bonusScore - first.bonusScore || first.name.localeCompare(second.name));
             const list = document.getElementById("bonus-final-standings");
             list.innerHTML = "";
             standings.forEach((entry, index) => {
                 const item = document.createElement("li");
                 item.className = "player-line";
                 item.style.setProperty("--team-color", entry.colorHex);
-                item.innerText = `${index + 1}. ${entry.avatar} ${entry.name} — ${entry.score} pts${entry.bonusScore ? ` (+${entry.bonusScore} bonus)` : ""}`;
+                item.innerText = `${index + 1}. ${entry.avatar} ${entry.name} — (+${entry.bonusScore})`;
                 list.appendChild(item);
             });
             document.getElementById("bonus-standings-screen").classList.add("active");
         }
 
         function renderBonusPodium(gameData) {
-            const teams = getGameTeams(gameData);
             const standings = Object.values(gameData.players || {})
                 .filter((player) => player?.teamId)
-                .map((player) => ({
-                    name: teams[player.teamId]?.name || player.teamName || player.name || "Player",
-                    avatar: player.avatar || "🎮",
-                    colorHex: TEAM_COLORS.find((teamColor) => teamColor.id === player.teamId)?.hex || player.teamColor || "#64748b",
-                    score: Number(player.score) || 0
-                }))
+                .map((player) => {
+                    return {
+                        name: getPlayerTeamDisplayName(player, gameData),
+                        avatar: player.avatar || "🎮",
+                        colorHex: TEAM_COLORS.find((teamColor) => teamColor.id === player.teamId)?.hex || player.teamColor || "#64748b",
+                        score: Number(player.score) || 0
+                    };
+                })
                 .sort((first, second) => second.score - first.score || first.name.localeCompare(second.name));
             const podium = document.getElementById("bonus-podium");
             const list = document.getElementById("bonus-podium-standings");
